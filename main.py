@@ -20,7 +20,6 @@
   under the same licence.
 """
 
-import sys
 
 # import pandas as pd
 from fastapi import FastAPI, Request, HTTPException  # , HTTPException
@@ -29,7 +28,6 @@ import httpx
 
 # import jinja2
 from fastapi.templating import Jinja2Templates
-from pathlib import Path
 import json
 
 
