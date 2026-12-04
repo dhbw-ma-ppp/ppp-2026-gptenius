@@ -20,7 +20,6 @@
   under the same licence.
 """
 
-
 # import pandas as pd
 from fastapi import FastAPI, Request, HTTPException  # , HTTPException
 from fastapi.staticfiles import StaticFiles
