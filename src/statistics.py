@@ -5,7 +5,10 @@ Statistische Auswertungen für Tankstellenpreise.
 import pandas as pd
 
 
-def hourly_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
+def hourly_average(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> pd.Series:
     """
     Durchschnittspreis pro Stunde.
     """
@@ -15,14 +18,13 @@ def hourly_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
     data["timestamp"] = pd.to_datetime(data["timestamp"])
     data["hour"] = data["timestamp"].dt.hour
 
-    return (
-        data.groupby("hour")[fuel_type]
-        .mean()
-        .sort_index()
-    )
+    return data.groupby("hour")[fuel_type].mean().sort_index()
 
 
-def weekday_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
+def weekday_average(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> pd.Series:
     """
     Durchschnittspreis pro Wochentag.
     """
@@ -32,38 +34,35 @@ def weekday_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
     data["timestamp"] = pd.to_datetime(data["timestamp"])
     data["weekday"] = data["timestamp"].dt.day_of_week
 
-    return (
-        data.groupby("weekday")[fuel_type]
-        .mean()
-        .sort_index()
-    )
+    return data.groupby("weekday")[fuel_type].mean().sort_index()
 
 
-def brand_average(df:pd.DataFrame, fuel_type: str = "diesel",) -> pd.Series:
+def brand_average(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> pd.Series:
     """
     Durchschnittspreis pro Marke.
     """
 
-    return (
-        df.groupby("brand")[fuel_type]
-        .mean()
-        .sort_values()
-    )
+    return df.groupby("brand")[fuel_type].mean().sort_values()
 
 
-def station_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
+def station_average(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> pd.Series:
     """
     Durchschnittspreis pro Tankstelle.
     """
 
-    return (
-        df.groupby("station")[fuel_type]
-        .mean()
-        .sort_values()
-    )
+    return df.groupby("station")[fuel_type].mean().sort_values()
 
 
-def yearly_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
+def yearly_average(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> pd.Series:
     """
     Durchschnittspreis pro Jahr.
     """
@@ -73,14 +72,13 @@ def yearly_average(df: pd.DataFrame,fuel_type: str = "diesel",) -> pd.Series:
     data["timestamp"] = pd.to_datetime(data["timestamp"])
     data["year"] = data["timestamp"].dt.year
 
-    return (
-        data.groupby("year")[fuel_type]
-        .mean()
-        .sort_index()
-    )
+    return data.groupby("year")[fuel_type].mean().sort_index()
 
 
-def cheapest_hour(df: pd.DataFrame,fuel_type: str = "diesel",) -> tuple[int, float]:
+def cheapest_hour(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> tuple[int, float]:
     """
     Günstigste Stunde des Tages.
     """
@@ -93,7 +91,10 @@ def cheapest_hour(df: pd.DataFrame,fuel_type: str = "diesel",) -> tuple[int, flo
     )
 
 
-def cheapest_weekday(df: pd.DataFrame,fuel_type: str = "diesel",) -> tuple[str, float]:
+def cheapest_weekday(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> tuple[str, float]:
     """
     Günstigster Wochentag.
     """
@@ -118,18 +119,20 @@ def cheapest_weekday(df: pd.DataFrame,fuel_type: str = "diesel",) -> tuple[str, 
     )
 
 
-def price_difference(df: pd.DataFrame,fuel_type: str = "diesel",) -> float:
+def price_difference(
+    df: pd.DataFrame,
+    fuel_type: str = "diesel",
+) -> float:
     """
     Unterschied zwischen günstigstem und teuerstem Preis.
     """
 
-    return float(
-        df[fuel_type].max() -
-        df[fuel_type].min()
-    )
+    return float(df[fuel_type].max() - df[fuel_type].min())
 
 
-def average_prices(df: pd.DataFrame,) -> dict[str, float]:
+def average_prices(
+    df: pd.DataFrame,
+) -> dict[str, float]:
     """
     Durchschnittspreis aller Kraftstoffarten.
     """
