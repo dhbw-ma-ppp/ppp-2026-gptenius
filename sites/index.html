@@ -23,8 +23,21 @@
 
         <main>
             <h1>Fuel Prices</h1>
-            <h2>JSON-Dump:</h2>
-            <p>{{JSON}}</p>
+            <h2>Nearby Stations</h2>
+
+            {% for station in JSON["stations"] %}
+
+            <div class="station-card">
+                <h3>{{ station["name"] }}</h3>
+
+                <p><strong>Brand:</strong> {{ station["brand"] }}</p>
+                <p><strong>Distance:</strong> {{ station["dist"] }} km</p>
+                <p><strong>Diesel:</strong> {{ station["diesel"] }} €</p>
+                <p><strong>E5:</strong> {{ station["e5"] }} €</p>
+                <p><strong>E10:</strong> {{ station["e10"] }} €</p>
+            </div>
+
+        {% endfor %}
         </main>
 
     </body>
