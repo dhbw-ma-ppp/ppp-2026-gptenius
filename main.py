@@ -2,8 +2,7 @@
 # Then open a browser tab at http://127.0.0.1/static/index.html
 
 
-
-'''
+"""
 ### 4. Cheapest time to fill up (fuel prices)
 
 - **Data:** Tankerkönig, every price change at every German petrol station since June 2014
@@ -18,18 +17,15 @@
 - **Watch out:** the data lists price *changes*, not prices at fixed times, and there are a lot
   of them (several per station and day). ShareAlike: whatever you publish from the data goes
   under the same licence.
-  '''
-
-
-
-
+"""
 
 # import sys
 # import pandas as pd
-from fastapi import FastAPI, Request, HTTPException # , HTTPException
+from fastapi import FastAPI, Request, HTTPException  # , HTTPException
 from fastapi.staticfiles import StaticFiles
 import httpx
-import jinja2
+
+# import jinja2
 from fastapi.templating import Jinja2Templates
 # from pathlib import Path
 # from typing import Literal
@@ -43,9 +39,7 @@ templates = Jinja2Templates(directory="sites")
 EXTERNAL_API = "https://creativecommons.tankerkoenig.de/json/list.php?lat=52.521&lng=13.438&rad=5.0&sort=dist&type=all&apikey=00000000-0000-0000-0000-000000000002"
 
 
-
 app.mount("/static", StaticFiles(directory="sites"), name="static")
-
 
 
 @app.get("/radius/{radius}")
@@ -53,32 +47,20 @@ async def show_product(request: Request, radius: str):
 
     # Fetch data from external API
     async with httpx.AsyncClient(timeout=10.0) as client:
-
         try:
             response = await client.get(
                 f"https://creativecommons.tankerkoenig.de/json/list.php?lat=52.521&lng=13.438&rad={radius}&sort=dist&type=all&apikey=00000000-0000-0000-0000-000000000002"
             )
 
             response.raise_for_status()
-            product_data = response.json()
 
         except httpx.HTTPStatusError:
-            raise HTTPException(
-                status_code=404,
-                detail="Product not found"
-            )
+            raise HTTPException(status_code=404, detail="Product not found")
 
         except httpx.RequestError:
-            raise HTTPException(
-                status_code=502,
-                detail="External API unavailable"
-            )
+            raise HTTPException(status_code=502, detail="External API unavailable")
 
     # Render HTML template with API data
     return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "JSON": response.json()
-    }
-)
+        request=request, name="index.html", context={"JSON": response.json()}
+    )
