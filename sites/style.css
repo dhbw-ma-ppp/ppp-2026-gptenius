@@ -1,0 +1,170 @@
+
+    
+  
+/* Global color scheme */
+:root {
+    --bg: #1c2045;
+    --text: #ffffff;
+    --navbar: #141831;
+    --primary: #a78bfa;
+    --secondary: #38bdf8;
+    --surface: #282e55;
+    --border: #363e65;
+}
+
+/* General page styling */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+/* Navigation bar */
+.navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--navbar);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    padding: 8px 30px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+/* Logo */
+.logo {
+    display: flex;
+    align-items: center;
+}
+
+.logo img {
+    height: 45px;
+    width: auto;
+    display: block;
+}
+
+/* Navigation links */
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+}
+
+.nav-links a {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+.nav-links a:hover {
+    color: var(--primary);
+}
+
+/* Main content */
+main {
+    padding: 24px;
+}
+/* ==============================
+   Hero Section
+   ============================== */
+
+.hero {
+    text-align: center;
+    padding: 70px 20px;
+}
+
+.hero-logo {
+    width: 380px;
+    max-width: 90%;
+    height: auto;
+}
+
+.hero h1 {
+    font-size: 48px;
+    margin: 20px 0 10px;
+}
+
+.hero-description {
+    font-size: 20px;
+    color: #b8bfdf;
+    margin-bottom: 35px;
+}
+
+/* ==============================
+   Primary Button
+   ============================== */
+
+.primary-button {
+    display: inline-block;
+    padding: 15px 28px;
+    background: linear-gradient(135deg, #7c3aed, #2563eb);
+    color: white;
+    text-decoration: none;
+    border-radius: 10px;
+    font-weight: bold;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.primary-button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 25px rgba(124, 58, 237, 0.4);
+}
+
+/* ==============================
+   Features
+   ============================== */
+
+.features {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+.features h2 {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 25px;
+}
+
+.feature-card {
+    display: block;
+    padding: 30px;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    color: var(--text);
+    text-decoration: none;
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+a.feature-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--primary);
+}
+
+.feature-card h3 {
+    margin-top: 0;
+    font-size: 24px;
+}
+
+.feature-card p {
+    color: #b8bfdf;
+    line-height: 1.6;
+}
+
+.feature-card span {
+    color: var(--primary);
+}
+
+.coming-soon {
+    opacity: 0.5;
+}

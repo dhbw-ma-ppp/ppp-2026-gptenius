@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Home | GPTenius{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+
+    <img class="hero-logo"
+         src="/static/logo.png"
+         alt="GPTenius">
+
+    <h1>Welcome to GPTenius</h1>
+
+    <p class="hero-description">
+        Turning data into intelligent insights.
+    </p>
+
+    <a class="primary-button" href="/fuel">
+        Explore Fuel Prices
+    </a>
+
+</section>
+
+<section class="features">
+
+    <h2>Explore our features</h2>
+
+    <div class="feature-grid">
+
+        <a class="feature-card" href="/fuel">
+            <h3>Fuel Prices</h3>
+            <p>Compare fuel prices and find the best time to refuel.</p>
+            <span>Explore →</span>
+        </a>
+
+        <div class="feature-card coming-soon">
+            <h3>Coming Soon</h3>
+            <p>More features are currently in development.</p>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
