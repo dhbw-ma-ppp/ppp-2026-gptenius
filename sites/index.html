@@ -3,13 +3,15 @@
     <head>
         <title>Fuel Prices</title>
         <meta charset="utf-8">
-        <link rel="stylesheet" href="style.css">
+        <link rel="stylesheet"
+      href="{{ url_for('static', path='style.css') }}">
     </head>
     <body>
 
         <nav class="navbar">
             <a class="logo" href="/">
-                <img src="Logo.png" alt="GPTenius">
+                <img src="{{ url_for('static', path='logo.png') }}"
+     alt="GPTenius">
             </a>
 
             <div class="nav-links">
