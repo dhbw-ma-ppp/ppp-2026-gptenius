@@ -1,31 +1,31 @@
 <!DOCTYPE html>
 <html lang="de">
-    <head>
-        <title>Fuel Prices</title>
-        <meta charset="utf-8">
-        <link rel="stylesheet"
-      href="{{ url_for('static', path='style.css') }}">
-    </head>
-    <body>
+<head>
+<title>Fuel Prices</title>
+<meta charset="utf-8">
+<link rel="stylesheet"
+href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
 
-        <nav class="navbar">
-            <a class="logo" href="/">
-                <img src="{{ url_for('static', path='logo.png') }}"
-     alt="GPTenius">
-            </a>
+<nav class="navbar">
+<a class="logo" href="/">
+<img src="{{ url_for('static', path='logo-navbar.png') }}"
+alt="GPTenius">
+</a>
 
-            <div class="nav-links">
-                <a href="/">Home</a>
-                <a href="/fuel">Fuel Prices</a>
-                <a href="/about">About</a>
-            </div>
-        </nav>
+<div class="nav-links">
+<a href="/">Home</a>
+<a href="/fuel">Fuel Prices</a>
+<a href="/about">About</a>
+</div>
+</nav>
 
-        <main>
-            <h1>Fuel Prices</h1>
-            <h2>JSON-Dump:</h2>
-            <p>{{JSON}}</p>
-        </main>
+<main>
+<h1>Fuel Prices</h1>
+<h2>JSON-Dump:</h2>
+<p>{{JSON}}</p>
+</main>
 
-    </body>
+</body>
 </html>
