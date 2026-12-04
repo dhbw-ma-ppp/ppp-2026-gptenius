@@ -1,46 +1,84 @@
 {% extends "base.html" %}
 
-{% block title %}Home | GPTenius{% endblock %}
+{% block title %}Fuel Dashboard | GPTenius{% endblock %}
 
 {% block content %}
+<div class="fuel-dashboard">
+    <header class="dashboard-header">
+        <h1>Fuel Price Dashboard</h1>
+        <p>Compare fuel prices across Germany.</p>
+    </header>
 
-<section class="hero">
+    <section class="dashboard-panel">
+        <h2>Find nearby stations</h2>
+        <form class="search-grid" id="fuel-search">
+            <label>
+                Location
+                <input type="text" value="Berlin" disabled>
+            </label>
 
-    <img class="hero-logo"
-         src="/static/logo.png"
-         alt="GPTenius">
+            <div class="radius-control">
+                <label for="radius">
+                    Radius: <output id="radius-value" for="radius">5 km</output>
+                </label>
+                <input type="range" id="radius" min="1" max="25" step="1" value="5">
+                <div class="radius-limits" aria-hidden="true">
+                    <span>1 km</span>
+                    <span>25 km</span>
+                </div>
+            </div>
 
-    <h1>Welcome to GPTenius</h1>
+            <label>
+                Fuel Type
+                <select disabled>
+                    <option>All fuels</option>
+                </select>
+            </label>
 
-    <p class="hero-description">
-        Turning data into intelligent insights.
-    </p>
+            <button type="submit">Search Stations</button>
+        </form>
+    </section>
 
-    <a class="primary-button" href="/fuel">
-        Explore Fuel Prices
-    </a>
-
-</section>
-
-<section class="features">
-
-    <h2>Explore our features</h2>
-
-    <div class="feature-grid">
-
-        <a class="feature-card" href="/fuel">
-            <h3>Fuel Prices</h3>
-            <p>Compare fuel prices and find the best time to refuel.</p>
-            <span>Explore →</span>
-        </a>
-
-        <div class="feature-card coming-soon">
-            <h3>Coming Soon</h3>
-            <p>More features are currently in development.</p>
-        </div>
-
+    <h2>Current Fuel Prices</h2>
+    <div class="price-grid">
+        {% for fuel in ["Diesel", "Super E5", "Super E10"] %}
+        <article class="dashboard-panel price-card">
+            <h3>{{ fuel }}</h3>
+            <div class="price-value">— €/L</div>
+            <p>No data connected</p>
+        </article>
+        {% endfor %}
     </div>
 
-</section>
+    <div class="analysis-grid">
+        {% for title, message in [
+            ("Fuel Price Development", "Historical data not connected"),
+            ("Best Time to Refuel", "Analysis not available yet")
+        ] %}
+        <section class="dashboard-panel">
+            <h2>{{ title }}</h2>
+            <div class="chart-placeholder">{{ message }}</div>
+        </section>
+        {% endfor %}
+    </div>
+</div>
 
+<script>
+    const form = document.getElementById("fuel-search");
+    const radius = document.getElementById("radius");
+    const radiusValue = document.getElementById("radius-value");
+
+    function updateRadius() {
+        radiusValue.textContent = `${radius.value} km`;
+    }
+
+    radius.addEventListener("input", updateRadius);
+    window.addEventListener("pageshow", updateRadius);
+    updateRadius();
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        window.location.href = `/radius/${radius.value}`;
+    });
+</script>
 {% endblock %}
