@@ -1,39 +1,71 @@
+
+    
+  
+/* Global color scheme */
+:root {
+    --bg: #1c2045;
+    --text: #ffffff;
+    --navbar: #141831;
+    --primary: #a78bfa;
+    --secondary: #38bdf8;
+    --surface: #282e55;
+    --border: #363e65;
+}
+
+/* General page styling */
 body {
     margin: 0;
     font-family: Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
 }
 
+/* Navigation bar */
 .navbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background-color: #11111b;
-    padding: 10px 30px;
+    background-color: var(--navbar);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    padding: 8px 30px;
     position: sticky;
     top: 0;
     z-index: 1000;
 }
 
-.logo img {
-    height: 60px;
-    width: auto;
+/* Logo */
+.logo {
+    display: flex;
+    align-items: center;
 }
 
+.logo img {
+    height: 45px;
+    width: auto;
+    display: block;
+}
+
+/* Navigation links */
 .nav-links {
     display: flex;
+    align-items: center;
     gap: 25px;
 }
 
 .nav-links a {
-    color: white;
+    color: var(--text);
     text-decoration: none;
-    transition: color 0.2s;
+    font-weight: 500;
+    transition: color 0.2s ease;
 }
 
 .nav-links a:hover {
-    color: #a77bfa;
+    color: var(--primary);
 }
 
+/* Main content */
 main {
     padding: 24px;
 }
+
