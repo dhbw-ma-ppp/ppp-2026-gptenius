@@ -20,7 +20,7 @@
   under the same licence.
 """
 
-# import sys
+import sys
 # import pandas as pd
 from fastapi import FastAPI, Request, HTTPException  # , HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -28,7 +28,10 @@ import httpx
 
 # import jinja2
 from fastapi.templating import Jinja2Templates
-# from pathlib import Path
+from pathlib import Path
+import json
+
+
 # from typing import Literal
 
 API = "http://127.0.0.1:8000"
@@ -42,6 +45,29 @@ EXTERNAL_API = "https://creativecommons.tankerkoenig.de/json/list.php?lat=52.521
 
 app.mount("/static", StaticFiles(directory="sites"), name="static")
 
+
+@app.get("/cached")
+async def loadCached(request: Request):
+    '''with open("data.json", "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+    # Decode the JSON string into a Python dictionary
+    data = json.loads(data)
+
+    app.mount("/", StaticFiles(directory="sites", html=True), name="static")'''
+
+
+    with open("data.json", "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={
+            #"stations": data["stations"],
+            "JSON": data
+        }
+    )
 
 @app.get("/radius/{radius}")
 async def show_product(request: Request, radius: str):
@@ -61,7 +87,15 @@ async def show_product(request: Request, radius: str):
         except httpx.RequestError:
             raise HTTPException(status_code=502, detail="External API unavailable")
 
+
+    json_str = response.json()
+
     # Render HTML template with API data
+    if response.json().get("ok") is True:
+        with open("data.json", "w", encoding="utf-8") as file:
+            json.dump(json.dumps(json_str), file, indent=4, ensure_ascii=False)
+
     return templates.TemplateResponse(
         request=request, name="index.html", context={"JSON": response.json()}
     )
+
