@@ -1,31 +1,103 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-<title>Fuel Prices</title>
-<meta charset="utf-8">
-<link rel="stylesheet"
-href="{{ url_for('static', path='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
 
-<nav class="navbar">
-<a class="logo" href="/">
-<img src="{{ url_for('static', path='logo-navbar.png') }}"
-alt="GPTenius">
-</a>
+{% block title %}Fuel Prices | GPTenius{% endblock %}
 
-<div class="nav-links">
-<a href="/">Home</a>
-<a href="/fuel">Fuel Prices</a>
-<a href="/about">About</a>
+{% block content %}
+
+<div class="fuel-dashboard">
+
+    <header class="dashboard-header">
+        <h1>Fuel Prices</h1>
+        <p>Compare fuel prices at nearby gas stations.</p>
+    </header>
+
+    {% if JSON.ok %}
+
+    <section class="dashboard-panel">
+
+        <h2>Nearby Gas Stations</h2>
+
+        <p>{{ JSON.stations | length }} stations found</p>
+
+        <div class="table-container">
+
+            <table class="fuel-table">
+
+                <thead>
+                    <tr>
+                        <th>Station</th>
+                        <th>Address</th>
+                        <th>Distance</th>
+                        <th>Diesel</th>
+                        <th>Super E5</th>
+                        <th>Super E10</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for station in JSON.stations %}
+
+                    <tr>
+                        <td>
+                            <strong>{{ station.brand }}</strong>
+                            <small>{{ station.name }}</small>
+                        </td>
+
+                        <td>
+                            {{ station.street }}
+                            {{ station.houseNumber }}
+                            <small>{{ station.place }}</small>
+                        </td>
+
+                        <td>{{ station.dist }} km</td>
+
+                        {% for fuel in ["diesel", "e5", "e10"] %}
+
+                        <td class="fuel-price">
+                            {% if station[fuel] is number
+                                  and station[fuel] is not boolean %}
+                                {{ "%.3f" | format(station[fuel]) }} €
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        {% endfor %}
+
+                        <td>
+                            {% if station.isOpen %}
+                                <span class="status-open">Open</span>
+                            {% else %}
+                                <span class="status-closed">Closed</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    {% else %}
+                    <tr>
+                        <td colspan="7">No stations found.</td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    {% else %}
+
+    <section class="dashboard-panel">
+        <h2>Unable to load fuel prices</h2>
+        <p>{{ JSON.message | default("No data available.") }}</p>
+    </section>
+
+    {% endif %}
+
 </div>
-</nav>
 
-<main>
-<h1>Fuel Prices</h1>
-<h2>JSON-Dump:</h2>
-<p>{{JSON}}</p>
-</main>
-
-</body>
-</html>
+{% endblock %}
