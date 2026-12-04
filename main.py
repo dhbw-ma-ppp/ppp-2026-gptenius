@@ -21,6 +21,7 @@
 """
 
 import sys
+
 # import pandas as pd
 from fastapi import FastAPI, Request, HTTPException  # , HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -48,14 +49,13 @@ app.mount("/static", StaticFiles(directory="sites"), name="static")
 
 @app.get("/cached")
 async def loadCached(request: Request):
-    '''with open("data.json", "r", encoding="utf-8") as file:
+    """with open("data.json", "r", encoding="utf-8") as file:
         data = json.load(file)
 
     # Decode the JSON string into a Python dictionary
     data = json.loads(data)
 
-    app.mount("/", StaticFiles(directory="sites", html=True), name="static")'''
-
+    app.mount("/", StaticFiles(directory="sites", html=True), name="static")"""
 
     with open("data.json", "r", encoding="utf-8") as file:
         data = json.load(file)
@@ -64,10 +64,11 @@ async def loadCached(request: Request):
         request=request,
         name="index.html",
         context={
-            #"stations": data["stations"],
+            # "stations": data["stations"],
             "JSON": data
-        }
+        },
     )
+
 
 @app.get("/radius/{radius}")
 async def show_product(request: Request, radius: str):
@@ -87,7 +88,6 @@ async def show_product(request: Request, radius: str):
         except httpx.RequestError:
             raise HTTPException(status_code=502, detail="External API unavailable")
 
-
     json_str = response.json()
 
     # Render HTML template with API data
@@ -98,4 +98,3 @@ async def show_product(request: Request, radius: str):
     return templates.TemplateResponse(
         request=request, name="index.html", context={"JSON": response.json()}
     )
-
