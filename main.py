@@ -1,6 +1,6 @@
 # Start by executing: uv run fastapi dev main.py
 # Then open a browser tab at http://127.0.0.1:8000/radius/x
-# Replace x with a random decimal Number 
+# Replace x with a random decimal Number
 
 
 """
