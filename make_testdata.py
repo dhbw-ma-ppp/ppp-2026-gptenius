@@ -1,4 +1,5 @@
 """Create INVENTED test data in the Tankerkoenig CSV layout (folder: testdata)."""
+
 import random
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -7,8 +8,10 @@ from zoneinfo import ZoneInfo
 random.seed(1)
 ROOT, TZ = Path("testdata"), ZoneInfo("Europe/Berlin")
 START, DAYS = date(2026, 9, 1), 60
-stations = [(f"test-{i:02d}", brand, 52.50 + i * 0.004, 13.40 + i * 0.006)
-            for i, brand in enumerate(["Alpha", "Beta", "Gamma", ""] * 3)]
+stations = [
+    (f"test-{i:02d}", brand, 52.50 + i * 0.004, 13.40 + i * 0.006)
+    for i, brand in enumerate(["Alpha", "Beta", "Gamma", ""] * 3)
+]
 
 
 def write(kind, day, header, rows):
@@ -29,12 +32,20 @@ for n in range(DAYS):
             e10 = round(base + extra, 3)
             changes.append((t, f"{uid},{e10 - 0.04:.3f},{e10 + 0.06:.3f},{e10:.3f},1,1,1"))
     changes.sort()
-    write("prices", day,
-          "date,station_uuid,diesel,e5,e10,dieselchange,e5change,e10change",
-          [f"{t.isoformat(sep=' ')[:-3]},{row}" for t, row in changes])
-    write("stations", day,
-          "uuid,name,brand,street,house_number,post_code,city,latitude,longitude",
-          [f"{u},Test station {u},{b},Teststr.,1,10115,Berlin,{la:.4f},{lo:.4f}"
-           for u, b, la, lo in stations])
+    write(
+        "prices",
+        day,
+        "date,station_uuid,diesel,e5,e10,dieselchange,e5change,e10change",
+        [f"{t.isoformat(sep=' ')[:-3]},{row}" for t, row in changes],
+    )
+    write(
+        "stations",
+        day,
+        "uuid,name,brand,street,house_number,post_code,city,latitude,longitude",
+        [
+            f"{u},Test station {u},{b},Teststr.,1,10115,Berlin,{la:.4f},{lo:.4f}"
+            for u, b, la, lo in stations
+        ],
+    )
 
 print(f"Created {DAYS} days from {START} to {day} in {ROOT}/")
