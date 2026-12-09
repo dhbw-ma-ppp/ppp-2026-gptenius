@@ -1,0 +1,13 @@
+uuid,name,brand,street,house_number,post_code,city,latitude,longitude
+test-00,Test station test-00,Alpha,Teststr.,1,10115,Berlin,52.5000,13.4000
+test-01,Test station test-01,Beta,Teststr.,1,10115,Berlin,52.5040,13.4060
+test-02,Test station test-02,Gamma,Teststr.,1,10115,Berlin,52.5080,13.4120
+test-03,Test station test-03,,Teststr.,1,10115,Berlin,52.5120,13.4180
+test-04,Test station test-04,Alpha,Teststr.,1,10115,Berlin,52.5160,13.4240
+test-05,Test station test-05,Beta,Teststr.,1,10115,Berlin,52.5200,13.4300
+test-06,Test station test-06,Gamma,Teststr.,1,10115,Berlin,52.5240,13.4360
+test-07,Test station test-07,,Teststr.,1,10115,Berlin,52.5280,13.4420
+test-08,Test station test-08,Alpha,Teststr.,1,10115,Berlin,52.5320,13.4480
+test-09,Test station test-09,Beta,Teststr.,1,10115,Berlin,52.5360,13.4540
+test-10,Test station test-10,Gamma,Teststr.,1,10115,Berlin,52.5400,13.4600
+test-11,Test station test-11,,Teststr.,1,10115,Berlin,52.5440,13.4660
