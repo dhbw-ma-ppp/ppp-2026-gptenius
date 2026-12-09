@@ -3,6 +3,7 @@
 Usage: python ingest.py --data tankerkoenig-data --plz 10 --from 2026-09-01 --to 2026-11-30
 Data: Tankerkoenig / MTS-K, CC BY-NC-SA 4.0 (derived data you publish: same licence).
 """
+
 import argparse
 import sqlite3
 from datetime import date, timedelta
@@ -35,8 +36,10 @@ def load_stations(con, root: Path, d: date, plz: str) -> set[str]:
     df = df[df["post_code"].fillna("").str.startswith(plz)]
     cols = ["uuid", "name", "brand", "post_code", "city", "latitude", "longitude"]
     rows = df[cols].astype(object).where(df[cols].notna(), None)
-    con.executemany("INSERT OR REPLACE INTO stations VALUES (?,?,?,?,?,?,?)",
-                    rows.itertuples(index=False, name=None))
+    con.executemany(
+        "INSERT OR REPLACE INTO stations VALUES (?,?,?,?,?,?,?)",
+        rows.itertuples(index=False, name=None),
+    )
     return set(df["uuid"])
 
 
@@ -69,29 +72,35 @@ def ingest_day(con, root: Path, d: date, wanted: set[str]):
     df = df.sort_values("minute", kind="stable")
 
     for fuel in FUELS:
-        previous = dict(con.execute(
-            "SELECT station, price FROM state WHERE fuel=?", (fuel,)))
+        previous = dict(con.execute("SELECT station, price FROM state WHERE fuel=?", (fuel,)))
         previous = {k: v for k, v in previous.items() if k in wanted}
         hourly, closing = hourly_prices(df, previous, d, fuel)
 
-        con.executemany("INSERT OR REPLACE INTO state VALUES (?,?,?)",
-                        [(s, fuel, float(p)) for s, p in closing.items()])
+        con.executemany(
+            "INSERT OR REPLACE INTO state VALUES (?,?,?)",
+            [(s, fuel, float(p)) for s, p in closing.items()],
+        )
 
         long = hourly.rename_axis(index="ts", columns="station").stack().dropna()
         long = long.rename("price").reset_index()
         if long.empty:
             continue
         local = long["ts"].dt.tz_convert(TZ)
-        rows = [(s, fuel, f"{d:%Y-%m}", d.weekday(), int(h), float(p), 1)
-                for s, h, p in zip(long["station"], local.dt.hour, long["price"])]
+        rows = [
+            (s, fuel, f"{d:%Y-%m}", d.weekday(), int(h), float(p), 1)
+            for s, h, p in zip(long["station"], local.dt.hour, long["price"])
+        ]
         con.executemany(
             """INSERT INTO profile VALUES (?,?,?,?,?,?,?)
                ON CONFLICT(station, fuel, month, weekday, hour)
-               DO UPDATE SET total=total+excluded.total, n=n+excluded.n""", rows)
+               DO UPDATE SET total=total+excluded.total, n=n+excluded.n""",
+            rows,
+        )
         agg = long.groupby("station")["price"].agg(["mean", "min"])
-        con.executemany("INSERT OR REPLACE INTO daily VALUES (?,?,?,?,?)",
-                        [(s, fuel, str(d), float(r["mean"]), float(r["min"]))
-                         for s, r in agg.iterrows()])
+        con.executemany(
+            "INSERT OR REPLACE INTO daily VALUES (?,?,?,?,?)",
+            [(s, fuel, str(d), float(r["mean"]), float(r["min"])) for s, r in agg.iterrows()],
+        )
 
 
 def main():
