@@ -20,73 +20,132 @@
   under the same licence.
 """
 
-# import sys
+import asyncio
+import json
 import os
 import sqlite3
 import time
+from datetime import datetime
 from math import cos, hypot, radians
+from zoneinfo import ZoneInfo
 
-# import pandas as pd
-from fastapi import FastAPI, Request, HTTPException, Query  # , HTTPException
-from fastapi.staticfiles import StaticFiles
 import httpx
-
-# import jinja2
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-# from pathlib import Path
-# import json
-from typing import Literal
-
-
-API = "http://127.0.0.1:8000"
-
 API_KEY = os.environ.get("TANKERKOENIG_API_KEY", "")
+CACHE_DB = os.environ.get("FUEL_CACHE_DB", "cache.db")
+TZ = ZoneInfo("Europe/Berlin")
 
-
-DB = os.environ.get("FUEL_DB", "fuel.db")
-Fuel = Literal["diesel", "e5", "e10"]
 app = FastAPI(title="Fuel Prices")
 app.mount("/static", StaticFiles(directory="sites"), name="static")
 templates = Jinja2Templates(directory="sites")
-cache: dict[tuple, tuple[float, dict]] = {}
+
+fetch_lock = asyncio.Lock()  # only one request at a time may call the external service
 last_request = 0.0
 
+CACHE_SCHEMA = """
+-- One row per station and hour: the cache never holds more than that.
+CREATE TABLE IF NOT EXISTS station_hour(
+    station TEXT, hour TEXT, lat REAL, lng REAL, data TEXT,
+    PRIMARY KEY(station, hour));
+-- Which areas were already fetched from the service in a given hour.
+CREATE TABLE IF NOT EXISTS area(
+    lat REAL, lng REAL, radius REAL, hour TEXT,
+    PRIMARY KEY(lat, lng, hour));
+"""
 
-def query(sql: str, params: tuple) -> list[dict]:
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+
+def init_cache() -> None:
+    con = sqlite3.connect(CACHE_DB)
     try:
-        return [dict(r) for r in con.execute(sql, params)]
+        con.executescript(CACHE_SCHEMA)
+        con.commit()
     finally:
         con.close()
 
 
-def sample_data(lat: float, lng: float, radius: float) -> dict:
-    """Same shape as list.php, built from the database."""
-    rows = query(
-        """SELECT s.*, max(CASE WHEN fuel='diesel' THEN price END) AS diesel,
-                  max(CASE WHEN fuel='e5' THEN price END) AS e5,
-                  max(CASE WHEN fuel='e10' THEN price END) AS e10
-           FROM stations s JOIN state t ON t.station = s.id GROUP BY s.id""",
-        (),
-    )
-    found = []
-    for r in rows:
-        dist = hypot((r["lat"] - lat) * 111.2, (r["lng"] - lng) * 111.2 * cos(radians(lat)))
-        if dist <= radius:
-            found.append(
-                r
-                | {
-                    "dist": round(dist, 1),
-                    "place": r["city"],
-                    "postCode": r["post_code"],
-                    "street": "",
-                    "houseNumber": "",
-                    "isOpen": True,
-                }
+init_cache()
+
+
+def dist_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Flat-earth distance in km; good enough for radii up to 25 km."""
+    return hypot((lat2 - lat1) * 111.2, (lng2 - lng1) * 111.2 * cos(radians(lat1)))
+
+
+def current_hour() -> str:
+    """Cache bucket for 'now', in local time, e.g. '2026-12-09T17'."""
+    return datetime.now(TZ).strftime("%Y-%m-%dT%H")
+
+
+def cache_lookup(lat: float, lng: float, radius: float, hour: str) -> list[dict] | None:
+    """Stations for this search from the cache, or None if the area is not cached for this hour.
+
+    An area is covered if an already fetched circle fully contains the requested one.
+    """
+    con = sqlite3.connect(CACHE_DB)
+    try:
+        areas = con.execute("SELECT lat, lng, radius FROM area WHERE hour=?", (hour,)).fetchall()
+        if not any(dist_km(a, b, lat, lng) + radius <= r for a, b, r in areas):
+            return None
+        stations = []
+        for s_lat, s_lng, data in con.execute(
+            "SELECT lat, lng, data FROM station_hour WHERE hour=?", (hour,)
+        ):
+            dist = dist_km(lat, lng, s_lat, s_lng)
+            if dist <= radius:
+                stations.append(json.loads(data) | {"dist": round(dist, 1)})
+        return sorted(stations, key=lambda s: s["dist"])
+    finally:
+        con.close()
+
+
+def cache_store(lat: float, lng: float, radius: float, hour: str, stations: list[dict]) -> None:
+    """Write one row per station for this hour and drop everything from other hours."""
+    con = sqlite3.connect(CACHE_DB)
+    try:
+        with con:
+            con.execute("DELETE FROM station_hour WHERE hour<>?", (hour,))
+            con.execute("DELETE FROM area WHERE hour<>?", (hour,))
+            con.executemany(
+                "INSERT OR REPLACE INTO station_hour VALUES (?,?,?,?,?)",
+                [
+                    (
+                        s["id"],
+                        hour,
+                        s["lat"],
+                        s["lng"],
+                        json.dumps({k: v for k, v in s.items() if k != "dist"}),
+                    )
+                    for s in stations
+                ],
             )
-    return {"ok": True, "status": "sample data", "stations": sorted(found, key=lambda r: r["dist"])}
+            con.execute(
+                """INSERT INTO area VALUES (?,?,?,?)
+                   ON CONFLICT(lat, lng, hour) DO UPDATE SET radius=max(radius, excluded.radius)""",
+                (lat, lng, radius, hour),
+            )
+    finally:
+        con.close()
+
+
+async def fetch_service(lat: float, lng: float, radius: float) -> list[dict]:
+    """Ask Tankerkönig for all stations around a point."""
+    params = {"lat": lat, "lng": lng, "rad": radius, "type": "all", "apikey": API_KEY}
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get(
+                "https://creativecommons.tankerkoenig.de/json/list.php", params=params
+            )
+            r.raise_for_status()
+            data = r.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "External API unavailable")
+    if not data.get("ok"):
+        raise HTTPException(502, data.get("message", "API error"))
+    return data.get("stations", [])
 
 
 @app.get("/radius/{radius}")
@@ -94,70 +153,34 @@ async def radius_search(request: Request, radius: float, lat: float = 52.521, ln
     global last_request
     if not 0 < radius <= 25:
         raise HTTPException(422, "radius must be between 0 and 25 km")
-    if not API_KEY:  # no key yet: show invented data from the test database
-        return templates.TemplateResponse(
-            request=request, name="index.html", context={"JSON": sample_data(lat, lng, radius)}
-        )
-    key = (round(lat, 3), round(lng, 3), radius)
-    hit = cache.get(key)
-    if not hit or time.time() - hit[0] > 300:
-        if time.time() - last_request < 60:
-            if not hit:
-                raise HTTPException(429, "Please wait a minute")
-        else:
-            last_request = time.time()
-            params = {"lat": key[0], "lng": key[1], "rad": radius, "type": "all", "apikey": API_KEY}
-            try:
-                async with httpx.AsyncClient(timeout=10) as client:
-                    r = await client.get(
-                        "https://creativecommons.tankerkoenig.de/json/list.php", params=params
-                    )
-                    r.raise_for_status()
-                    data = r.json()
-            except httpx.HTTPError, ValueError:
-                raise HTTPException(502, "External API unavailable")
-            if not data.get("ok"):
-                raise HTTPException(502, data.get("message", "API error"))
-            hit = cache[key] = (time.time(), data)
-    return templates.TemplateResponse(request=request, name="index.html", context={"JSON": hit[1]})
+    if not API_KEY:
+        raise HTTPException(503, "Set the environment variable TANKERKOENIG_API_KEY first")
 
+    lat, lng = round(lat, 3), round(lng, 3)
+    hour = current_hour()
 
-@app.get("/stats/best-time")
-def best_time(
-    fuel: Fuel = "e10",
-    station: str | None = None,
-    plz: str = "",
-    by: Literal["hour", "weekday"] = "hour",
-    since: str = Query("2026-04", pattern=r"^\d{4}-\d{2}$"),
-):
-    """Cheapest hour or weekday (0 = Monday) for a station or postcode area."""
-    return query(
-        f"""SELECT p.{by} AS {by}, round(sum(total)/sum(n), 4) AS price
-            FROM profile p JOIN stations s ON s.id = p.station
-            WHERE fuel=? AND month>=? AND (? IS NULL OR station=?)
-              AND coalesce(post_code,'') LIKE ? || '%'
-            GROUP BY p.{by} ORDER BY price""",
-        (fuel, since, station, station, plz),
-    )
+    # 1. look in the cache
+    stations = await run_in_threadpool(cache_lookup, lat, lng, radius, hour)
 
+    if stations is None:
+        async with fetch_lock:
+            # another request may have filled the cache while we were waiting
+            stations = await run_in_threadpool(cache_lookup, lat, lng, radius, hour)
+            if stations is None:
+                # 2. nothing cached: ask the service directly ...
+                if time.time() - last_request < 60:
+                    raise HTTPException(429, "Please wait a minute")
+                last_request = time.time()
+                fetched = await fetch_service(lat, lng, radius)
+                # 3. ... and write the result to the cache (one row per station and hour)
+                await run_in_threadpool(cache_store, lat, lng, radius, hour, fetched)
+                stations = await run_in_threadpool(cache_lookup, lat, lng, radius, hour)
 
-@app.get("/stats/brands")
-def brands(fuel: Fuel = "e10", since: str = "2026-04"):
-    return query(
-        """SELECT coalesce(nullif(upper(trim(brand)),''),'(none)') AS brand,
-                  count(DISTINCT station) AS stations,
-                  round(sum(total)/sum(n), 4) AS price
-           FROM profile p JOIN stations s ON s.id = p.station
-           WHERE fuel=? AND month>=? GROUP BY 1 ORDER BY price""",
-        (fuel, since),
-    )
-
-
-@app.get("/stats/history/{station}")
-def history(station: str, fuel: Fuel = "e10"):
-    return query(
-        """SELECT substr(day,1,7) AS month, round(avg(mean),4) AS mean,
-                  min(low) AS low FROM daily
-           WHERE station=? AND fuel=? GROUP BY 1 ORDER BY 1""",
-        (station, fuel),
-    )
+    data = {
+        "ok": True,
+        "license": "CC BY 4.0 -  https://creativecommons.tankerkoenig.de",
+        "data": "MTS-K",
+        "status": "ok",
+        "stations": stations or [],
+    }
+    return templates.TemplateResponse(request=request, name="index.html", context={"JSON": data})
