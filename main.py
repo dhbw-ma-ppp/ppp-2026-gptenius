@@ -141,7 +141,7 @@ async def fetch_service(lat: float, lng: float, radius: float) -> list[dict]:
             )
             r.raise_for_status()
             data = r.json()
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         raise HTTPException(502, "External API unavailable")
     if not data.get("ok"):
         raise HTTPException(502, data.get("message", "API error"))
