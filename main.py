@@ -37,6 +37,7 @@ from fastapi.templating import Jinja2Templates
 
 API_KEY = os.environ.get("TANKERKOENIG_API_KEY", "")
 CACHE_DB = os.environ.get("FUEL_CACHE_DB", "cache.db")
+HISTORY_DB = os.getenv("FUEL_HISTORY_DB", "fuel.db")
 TZ = ZoneInfo("Europe/Berlin")
 
 app = FastAPI(title="Fuel Prices")

@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS profile(station TEXT, fuel TEXT, month TEXT, weekday 
 CREATE TABLE IF NOT EXISTS daily(station TEXT, fuel TEXT, day TEXT, mean REAL,
     low REAL, PRIMARY KEY(station, fuel, day));
 CREATE TABLE IF NOT EXISTS done(day TEXT PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS idx_profile_lookup ON profile(fuel, station, weekday, hour);
+CREATE INDEX IF NOT EXISTS idx_daily_lookup ON daily(fuel, day, station);
+CREATE INDEX IF NOT EXISTS idx_station_city_brand ON stations(city, brand);
 """
 
 
@@ -49,13 +52,19 @@ def hourly_prices(changes: pd.DataFrame, previous: dict, d: date, fuel: str):
     end = pd.Timestamp(d + timedelta(days=1), tz=TZ)
     minutes = pd.date_range(start, end, freq="min", inclusive="left").tz_convert("UTC")
 
-    c = changes[["minute", "station_uuid", fuel]]
+    c = changes[["minute", "station_uuid", fuel]].copy()
     c = c.drop_duplicates(["minute", "station_uuid"], keep="last")
-    grid = c.pivot(index="minute", columns="station_uuid", values=fuel)
-    ids = grid.columns.union(pd.Index(list(previous), dtype=object))
-    grid = grid.reindex(index=minutes, columns=ids).astype(float)
+    c = c[c["minute"].between(minutes[0], minutes[-1])]
+    if c.empty:
+        grid = pd.DataFrame(
+            index=minutes, columns=pd.Index(list(previous), dtype=object), dtype=float
+        )
+    else:
+        grid = c.pivot(index="minute", columns="station_uuid", values=fuel)
+        ids = grid.columns.union(pd.Index(list(previous), dtype=object))
+        grid = grid.reindex(index=minutes, columns=ids).astype(float)
 
-    # yesterday's closing price applies until the first change of today
+    # Yesterday's closing price applies until the first change of today.
     first = grid.iloc[0].fillna(pd.Series(previous, dtype=float))
     grid.iloc[0] = first
     grid = grid.ffill()
@@ -111,9 +120,12 @@ def main():
     ap.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
     ap.add_argument("--db", default="fuel.db", help="use one database per region")
     args = ap.parse_args()
+    if args.end < args.start:
+        ap.error("--to must be on or after --from")
 
     con = sqlite3.connect(args.db)
     con.executescript(SCHEMA)
+    con.execute("PRAGMA journal_mode=WAL")
     with con:
         wanted = load_stations(con, args.data, args.end, args.plz)
 
