@@ -2,6 +2,14 @@
 
 Usage: python ingest.py --data tankerkoenig-data --plz 10 --from 2026-09-01 --to 2026-11-30
 Data: Tankerkoenig / MTS-K, CC BY-NC-SA 4.0 (derived data you publish: same licence).
+
+Tables written (all small, one database per region):
+  stations  master data of the stations in the postcode area
+  state     last known price per station and fuel (carried over from day to day)
+  profile   price sums per station, fuel, month, weekday, hour   -> cheapest hour / weekday
+  daily     mean and lowest price per station, fuel and day      -> history, spread
+  hourly    hourly prices of the last --keep-days days           -> forecast model
+  done      days that were already imported
 """
 
 import argparse
@@ -23,7 +31,13 @@ CREATE TABLE IF NOT EXISTS profile(station TEXT, fuel TEXT, month TEXT, weekday 
     hour INT, total REAL, n INT, PRIMARY KEY(station, fuel, month, weekday, hour));
 CREATE TABLE IF NOT EXISTS daily(station TEXT, fuel TEXT, day TEXT, mean REAL,
     low REAL, PRIMARY KEY(station, fuel, day));
+CREATE TABLE IF NOT EXISTS hourly(station TEXT, fuel TEXT, ts TEXT, price REAL,
+    PRIMARY KEY(station, fuel, ts));
+CREATE INDEX IF NOT EXISTS hourly_ts ON hourly(ts);
 CREATE TABLE IF NOT EXISTS done(day TEXT PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS idx_profile_lookup ON profile(fuel, station, weekday, hour);
+CREATE INDEX IF NOT EXISTS idx_daily_lookup ON daily(fuel, day, station);
+CREATE INDEX IF NOT EXISTS idx_station_city_brand ON stations(city, brand);
 """
 
 
@@ -49,13 +63,19 @@ def hourly_prices(changes: pd.DataFrame, previous: dict, d: date, fuel: str):
     end = pd.Timestamp(d + timedelta(days=1), tz=TZ)
     minutes = pd.date_range(start, end, freq="min", inclusive="left").tz_convert("UTC")
 
-    c = changes[["minute", "station_uuid", fuel]]
+    c = changes[["minute", "station_uuid", fuel]].copy()
     c = c.drop_duplicates(["minute", "station_uuid"], keep="last")
-    grid = c.pivot(index="minute", columns="station_uuid", values=fuel)
-    ids = grid.columns.union(pd.Index(list(previous), dtype=object))
-    grid = grid.reindex(index=minutes, columns=ids).astype(float)
+    c = c[c["minute"].between(minutes[0], minutes[-1])]
+    if c.empty:
+        grid = pd.DataFrame(
+            index=minutes, columns=pd.Index(list(previous), dtype=object), dtype=float
+        )
+    else:
+        grid = c.pivot(index="minute", columns="station_uuid", values=fuel)
+        ids = grid.columns.union(pd.Index(list(previous), dtype=object))
+        grid = grid.reindex(index=minutes, columns=ids).astype(float)
 
-    # yesterday's closing price applies until the first change of today
+    # Yesterday's closing price applies until the first change of today.
     first = grid.iloc[0].fillna(pd.Series(previous, dtype=float))
     grid.iloc[0] = first
     grid = grid.ffill()
@@ -65,7 +85,7 @@ def hourly_prices(changes: pd.DataFrame, previous: dict, d: date, fuel: str):
     return grid.groupby(grid.index.floor("h")).mean(), closing
 
 
-def ingest_day(con, root: Path, d: date, wanted: set[str]):
+def ingest_day(con, root: Path, d: date, wanted: set[str], keep_days: int):
     df = pd.read_csv(day_file(root, "prices", d))
     df = df[df["station_uuid"].isin(wanted)].copy()
     df["minute"] = pd.to_datetime(df["date"], utc=True, format="mixed").dt.floor("min")
@@ -101,6 +121,15 @@ def ingest_day(con, root: Path, d: date, wanted: set[str]):
             "INSERT OR REPLACE INTO daily VALUES (?,?,?,?,?)",
             [(s, fuel, str(d), float(r["mean"]), float(r["min"])) for s, r in agg.iterrows()],
         )
+        # hourly prices in UTC, only for the last days (used by the forecast model)
+        stamps = long["ts"].dt.strftime("%Y-%m-%dT%H:00Z")
+        con.executemany(
+            "INSERT OR REPLACE INTO hourly VALUES (?,?,?,?)",
+            [(s, fuel, t, float(p)) for s, t, p in zip(long["station"], stamps, long["price"])],
+        )
+
+    cutoff = (d - timedelta(days=keep_days)).isoformat()
+    con.execute("DELETE FROM hourly WHERE ts < ?", (cutoff,))
 
 
 def main():
@@ -110,24 +139,56 @@ def main():
     ap.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     ap.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
     ap.add_argument("--db", default="fuel.db", help="use one database per region")
+    ap.add_argument(
+        "--keep-days", type=int, default=60, help="days of hourly prices kept for the forecast"
+    )
     args = ap.parse_args()
+    # <<<<<<< HEAD
+    if args.end < args.start:
+        ap.error("--to must be on or after --from")
 
     con = sqlite3.connect(args.db)
     con.executescript(SCHEMA)
+    con.execute("PRAGMA journal_mode=WAL")
+    # =======
+    if args.start > args.end:
+        raise SystemExit("--from must not be after --to")
+
+    con = sqlite3.connect(args.db)
+    con.executescript(SCHEMA)
+
+    days = [args.start + timedelta(n) for n in range((args.end - args.start).days + 1)]
+    done = {r[0] for r in con.execute("SELECT day FROM done")}
+    todo = [d for d in days if str(d) not in done]
+    if not todo:
+        print("nothing to do, all days are already imported")
+        return
+
+    # check all files first, so a missing download does not stop the import halfway
+    needed = [day_file(args.data, "stations", args.end)]
+    needed += [day_file(args.data, "prices", d) for d in todo]
+    missing = [p for p in needed if not p.exists()]
+    if missing:
+        shown = "\n  ".join(str(p) for p in missing[:10])
+        more = f"\n  ... and {len(missing) - 10} more" if len(missing) > 10 else ""
+        raise SystemExit(
+            f"{len(missing)} day file(s) missing, download them first:\n  {shown}{more}"
+        )
+
+    # >>>>>>> 3a45d2939cb37250e4c2e785ff18d447d4ddced5
     with con:
         wanted = load_stations(con, args.data, args.end, args.plz)
+    if not wanted:
+        raise SystemExit(f"No stations with postcode prefix {args.plz!r} found")
 
-    d = args.start
-    while d <= args.end:
-        if not con.execute("SELECT 1 FROM done WHERE day=?", (str(d),)).fetchone():
-            last = con.execute("SELECT max(day) FROM done").fetchone()[0]
-            if last and str(d - timedelta(days=1)) != last:
-                raise SystemExit(f"Import days in order without gaps (last: {last})")
-            with con:  # one transaction per day: all or nothing
-                ingest_day(con, args.data, d, wanted)
-                con.execute("INSERT INTO done VALUES (?)", (str(d),))
-            print("imported", d)
-        d += timedelta(days=1)
+    for d in todo:
+        last = con.execute("SELECT max(day) FROM done").fetchone()[0]
+        if last and str(d - timedelta(days=1)) != last:
+            raise SystemExit(f"Import days in order without gaps (last: {last})")
+        with con:  # one transaction per day: all or nothing
+            ingest_day(con, args.data, d, wanted, args.keep_days)
+            con.execute("INSERT INTO done VALUES (?)", (str(d),))
+        print("imported", d)
 
 
 if __name__ == "__main__":

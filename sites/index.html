@@ -25,7 +25,11 @@
 
                 <thead>
                     <tr>
-                        <th>Station</th>
+                        <th>
+                            <button class="sort-button" data-sort="brand">
+                                Station <span class="sort-arrow">↕</span>
+                            </button>
+                        </th>
                         <th>Address</th>
                         <th>Distance</th>
                         <th>Diesel</th>
@@ -99,5 +103,63 @@
     {% endif %}
 
 </div>
+<style>
+    .sort-button {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.sort-button:hover {
+    color: #4ade80;
+}
+
+.sort-arrow {
+    display: inline-block;
+    margin-left: 5px;
+    font-size: 0.85em;
+}
+</style>
+<script>
+    document.querySelectorAll(".sort-button").forEach(button => {
+
+    let ascending = true;
+
+    button.addEventListener("click", () => {
+
+        const table = button.closest("table");
+        const tbody = table.querySelector("tbody");
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+
+        // Sort alphabetically
+        rows.sort((a, b) => {
+
+            const nameA = a.cells[0].querySelector("strong")
+                ?.textContent.trim().toLowerCase() || "";
+
+            const nameB = b.cells[0].querySelector("strong")
+                ?.textContent.trim().toLowerCase() || "";
+
+            return ascending
+                ? nameA.localeCompare(nameB)
+                : nameB.localeCompare(nameA);
+        });
+
+        // Put sorted rows back into the table
+        rows.forEach(row => tbody.appendChild(row));
+
+        // Update arrow
+        button.querySelector(".sort-arrow").textContent =
+            ascending ? "↑" : "↓";
+
+        ascending = !ascending;
+    });
+
+});
+</script>
 
 {% endblock %}

@@ -14,7 +14,14 @@
         <form class="search-grid" id="fuel-search">
             <label>
                 Location
-                <input type="text" value="Berlin" disabled>
+                <select id="location" name="location">
+                    <option value="Berlin">Berlin</option>
+                    <option value="Mannheim">Mannheim</option>
+                    <option value="Hamburg">Hamburg</option>
+                    <option value="München">M&uuml;nchen</option>
+                    <option value="Frankfurt">Frankfurt</option>
+                    <option value="Custom">Custom</option>
+                </select>
             </label>
 
             <div class="radius-control">
@@ -67,6 +74,10 @@
     const form = document.getElementById("fuel-search");
     const radius = document.getElementById("radius");
     const radiusValue = document.getElementById("radius-value");
+    const LocationInput = document.getElementById("location");
+
+    var presetLat = 0;
+    var presetLng = 0;
 
     function updateRadius() {
         radiusValue.textContent = `${radius.value} km`;
@@ -76,9 +87,62 @@
     window.addEventListener("pageshow", updateRadius);
     updateRadius();
 
-    form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        window.location.href = `/radius/${radius.value}`;
+    LocationInput.addEventListener("change", (e) => {
+        if(LocationInput.value == "Custom")
+        {
+        
+            do 
+            {
+                presetLat = prompt("Gebe den Breitengrad an: ");
+                presetLng = prompt("Gebe den Längengrad an: ");
+                if (presetLat === null || presetLng === null) 
+                {
+                    LocationInput.value == "Berlin";
+                    break; // user cancelled
+                }
+            } 
+            while (isNaN(Number(presetLat)) || isNaN(Number(presetLng)));
+        }
     });
+
+    form.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    var lat, lng;
+
+    switch (LocationInput.value)
+    {
+        case "Berlin": 
+            lat = 52.521;
+            lng = 13.438;
+            break;
+        case "Mannheim": 
+            lat = 49.4878;
+            lng = 8.4662;
+            break;
+        case "Hamburg": 
+            lat = 53.55;
+            lng = 9.99;
+            break;
+        case "München": 
+            lat = 48.13743;
+            lng = 11.57549;
+            break;
+        case "Frankfurt": 
+            lat = 50.1109;
+            lng = 8.6821;
+            break;
+        case "Custom": 
+            lat = presetLat;
+            lng = presetLng;
+            break;
+        default:
+            lat = 52.521;
+            lng = 13.438;
+            break;
+    }
+
+    window.location.href = `/radius/${radius.value}?lat=${lat}&lng=${lng}`;
+});
 </script>
 {% endblock %}

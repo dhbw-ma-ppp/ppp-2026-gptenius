@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Prices - Statistics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1d2330; }
+  header { display: flex; justify-content: space-between; align-items: baseline;
+           padding: 16px 24px; background: #fff; border-bottom: 1px solid #dde1e8; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  main { padding: 16px 24px; max-width: 1200px; margin: 0 auto; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
+  label { display: flex; flex-direction: column; font-size: .8rem; gap: 4px; }
+  input, select, button { font: inherit; padding: 6px 8px; }
+  #station { max-width: 320px; }
+  #error { color: #b00020; min-height: 1.2em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .card { background: #fff; border: 1px solid #dde1e8; border-radius: 8px; padding: 12px 16px; }
+  .card h2 { font-size: 1rem; margin: 0 0 8px; }
+  .chart { position: relative; height: 280px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { text-align: right; padding: 3px 8px; border-bottom: 1px solid #eef0f4; }
+  th:first-child, td:first-child { text-align: left; }
+  footer { padding: 16px 24px; font-size: .8rem; color: #566; }
+</style>
+</head>
+<body>
+<header><h1>Cheapest time to fill up</h1><a href="/">Home</a></header>
+<main>
+  <form id="controls">
+    <label>Fuel
+      <select id="fuel"><option>e10</option><option>e5</option><option>diesel</option></select>
+    </label>
+    <label>Postcode starts with
+      <input id="plz" size="6" maxlength="5" inputmode="numeric" placeholder="e.g. 10">
+    </label>
+    <label>Station (optional)
+      <select id="station"><option value="">all stations in the area</option></select>
+    </label>
+    <label>Since <input id="since" type="month"></label>
+    <button type="submit">Update</button>
+  </form>
+  <p id="info"></p>
+  <p id="error"></p>
+
+  <div class="grid">
+    <div class="card"><h2>Price by hour of the day</h2><div class="chart"><canvas id="hourChart"></canvas></div></div>
+    <div class="card"><h2>Price by weekday</h2><div class="chart"><canvas id="weekdayChart"></canvas></div></div>
+    <div class="card"><h2>Brands compared</h2><div class="chart"><canvas id="brandChart"></canvas></div></div>
+    <div class="card"><h2>Prices over the years (monthly)</h2><div class="chart"><canvas id="historyChart"></canvas></div></div>
+    <div class="card"><h2>Spread between stations (per day)</h2><div class="chart"><canvas id="spreadChart"></canvas></div></div>
+    <div class="card"><h2>Forecast for the selected station</h2><div id="forecast">Select a station to see a forecast.</div></div>
+  </div>
+</main>
+<footer>
+  Data: Tankerkönig / Markttransparenzstelle für Kraftstoffe,
+  <a href="https://creativecommons.tankerkoenig.de">creativecommons.tankerkoenig.de</a>,
+  licence CC BY-NC-SA 4.0. Derived statistics are shared under the same licence.
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const charts = {};
+
+function queryString(extra) {
+  const p = new URLSearchParams();
+  p.set("fuel", $("fuel").value);
+  if ($("plz").value) p.set("plz", $("plz").value);
+  if ($("station").value) p.set("station", $("station").value);
+  if ($("since").value) p.set("since", $("since").value);
+  for (const [k, v] of Object.entries(extra || {})) p.set(k, v);
+  return p.toString();
+}
+
+async function get(path, extra) {
+  const r = await fetch("/stats/" + path + "?" + queryString(extra));
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(typeof e.detail === "string" ? e.detail : r.statusText);
+  }
+  return r.json();
+}
+
+function draw(id, type, labels, datasets, options) {
+  if (charts[id]) charts[id].destroy();
+  const axis = { beginAtZero: false, title: { display: true, text: "EUR / l" } };
+  const base = { responsive: true, maintainAspectRatio: false, scales: { y: axis } };
+  charts[id] = new Chart($(id), {
+    type: type,
+    data: { labels: labels, datasets: datasets },
+    options: Object.assign(base, options || {}),
+  });
+}
+
+function barColors(values) {
+  const min = Math.min(...values);
+  return values.map((v) => (v === min ? "#2e9e5b" : "#4a78c2"));
+}
+
+function bars(id, labels, values, options) {
+  draw(id, "bar", labels, [{ label: "mean price", data: values, backgroundColor: barColors(values) }], options);
+}
+
+async function refresh() {
+  $("error").textContent = "";
+  try {
+    const [hour, weekday, brands, history, spread] = await Promise.all([
+      get("best-time", { by: "hour" }),
+      get("best-time", { by: "weekday" }),
+      get("brands"),
+      get("history"),
+      get("spread"),
+    ]);
+    bars("hourChart", hour.map((r) => r.hour + ":00"), hour.map((r) => r.price));
+    bars("weekdayChart", weekday.map((r) => WEEKDAYS[r.weekday]), weekday.map((r) => r.price));
+
+    const top = brands.slice(0, 15);
+    bars("brandChart", top.map((r) => r.brand + " (" + r.stations + ")"), top.map((r) => r.price), {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { x: { beginAtZero: false, title: { display: true, text: "EUR / l" } } },
+    });
+
+    draw("historyChart", "line", history.map((r) => r.month), [
+      { label: "monthly mean", data: history.map((r) => r.mean), borderColor: "#4a78c2" },
+      { label: "lowest hourly price", data: history.map((r) => r.low), borderColor: "#2e9e5b" },
+    ]);
+    draw("spreadChart", "line", spread.map((r) => r.day), [
+      { label: "cheapest station", data: spread.map((r) => r.cheapest), borderColor: "#2e9e5b" },
+      { label: "most expensive station", data: spread.map((r) => r.dearest), borderColor: "#c24a4a" },
+    ]);
+  } catch (e) {
+    $("error").textContent = e.message;
+  }
+  await refreshForecast();
+}
+
+async function refreshForecast() {
+  const box = $("forecast");
+  if (!$("station").value) {
+    box.textContent = "Select a station to see a forecast.";
+    return;
+  }
+  try {
+    const f = await get("forecast", { hours: 8 });
+    let html = "<p>Based on the price at " + f.based_on + ": " + f.last_price.toFixed(3) + " EUR/l</p>";
+    html += "<table><tr><th>Hour</th><th>Stays</th><th>Typical pattern</th></tr>";
+    for (const r of f.forecast) {
+      const s = r.seasonal === null ? "-" : r.seasonal.toFixed(3);
+      html += "<tr><td>" + r.hour + "</td><td>" + r.persistence.toFixed(3) + "</td><td>" + s + "</td></tr>";
+    }
+    html += "</table>";
+    const b = f.backtest;
+    html += b
+      ? "<p>Backtest, last " + b.test_days + " days: average error " + b.mae_persistence.toFixed(4) +
+        " (stays) vs " + b.mae_seasonal.toFixed(4) + " (typical pattern), " + b.samples + " samples.</p>"
+      : "<p>Not enough history for a backtest (needs about 3 weeks of hourly data).</p>";
+    box.innerHTML = html;
+  } catch (e) {
+    box.textContent = e.message;
+  }
+}
+
+async function loadStations() {
+  const select = $("station");
+  select.innerHTML = '<option value="">all stations in the area</option>';
+  try {
+    const list = await get("stations", { limit: 300 });
+    for (const s of list) {
+      const o = document.createElement("option");
+      o.value = s.id;
+      o.textContent = s.name + " (" + (s.brand || "-") + ") " + (s.post_code || "") + " " + (s.city || "");
+      select.appendChild(o);
+    }
+  } catch (e) {
+    $("error").textContent = e.message;
+  }
+}
+
+async function init() {
+  try {
+    const info = await fetch("/stats/info").then((r) => (r.ok ? r.json() : Promise.reject(new Error("no data yet - run ingest.py"))));
+    $("info").textContent = info.days
+      ? "Data from " + info.first_day + " to " + info.last_day + ", " + info.stations + " stations."
+      : "The database is empty - run ingest.py first.";
+    if (info.first_day) $("since").value = info.first_day.slice(0, 7);
+  } catch (e) {
+    $("error").textContent = e.message;
+  }
+  await loadStations();
+  await refresh();
+}
+
+$("controls").addEventListener("submit", (e) => { e.preventDefault(); refresh(); });
+$("plz").addEventListener("change", loadStations);
+$("station").addEventListener("change", refresh);
+$("fuel").addEventListener("change", refresh);
+init();
+</script>
+</body>
+</html>
