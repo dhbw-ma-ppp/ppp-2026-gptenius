@@ -143,14 +143,14 @@ def main():
         "--keep-days", type=int, default=60, help="days of hourly prices kept for the forecast"
     )
     args = ap.parse_args()
-<<<<<<< HEAD
+    # <<<<<<< HEAD
     if args.end < args.start:
         ap.error("--to must be on or after --from")
 
     con = sqlite3.connect(args.db)
     con.executescript(SCHEMA)
     con.execute("PRAGMA journal_mode=WAL")
-=======
+    # =======
     if args.start > args.end:
         raise SystemExit("--from must not be after --to")
 
@@ -171,9 +171,11 @@ def main():
     if missing:
         shown = "\n  ".join(str(p) for p in missing[:10])
         more = f"\n  ... and {len(missing) - 10} more" if len(missing) > 10 else ""
-        raise SystemExit(f"{len(missing)} day file(s) missing, download them first:\n  {shown}{more}")
+        raise SystemExit(
+            f"{len(missing)} day file(s) missing, download them first:\n  {shown}{more}"
+        )
 
->>>>>>> 3a45d2939cb37250e4c2e785ff18d447d4ddced5
+    # >>>>>>> 3a45d2939cb37250e4c2e785ff18d447d4ddced5
     with con:
         wanted = load_stations(con, args.data, args.end, args.plz)
     if not wanted:
